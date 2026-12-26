@@ -1,10 +1,9 @@
 from datetime import date
 from decimal import Decimal
-
 import pytest
 
 from tratamento import transform as tr
-
+from tratamento.extract import HEADERS, RawRow
 
 def test_dates():
     assert tr.parse_date("09/10/2025") == date(2025, 10, 9)
@@ -82,3 +81,57 @@ def test_unknown_values():
 def test_category_gender(options, masculine, feminine, expected):
     assert tr.category(masculine, options) == expected
     assert tr.category(feminine, options) == expected
+
+def sample_row():
+    values = dict.fromkeys(HEADERS)
+    values.update({
+        "ITEM": 101,
+        "PROJETO": " Projeto Alfa ",
+        "STATUS": "Concluído",
+        "Prioridade": 0,
+        "Exige dedicação exclusiva?": "nao",
+        "DATA: INÍCIO": "09/10/2025",
+        "DATA: FIM": "SEM DATA FINAL CADASTRADA",
+        "PROGRESSO %": "66,7",
+        "OBSERVAÇÃO": "   ",
+    })
+    return RawRow(line=8, values=values)
+
+
+def test_transform_row():
+    row = sample_row()
+    result = tr.transform_row(row)
+    assert len(result) == 17
+    assert result["source_item"] == "101"
+    assert result["project_name"] == "Projeto Alfa"
+    assert result["source_priority"] == 0
+    assert result["exclusive"] is False
+    assert result["start_date"] == date(2025, 10, 9)
+    assert result["end_date"] is None
+    assert result["notes"] is None
+    #decidi manter status concluído mesmo com a inconsistencia de progresso abaixo de 100%
+    assert result["status"] == "Concluído"
+    assert result["progress_pct"] == Decimal("66.7")
+    assert row.values["PROGRESSO %"] == "66,7"
+
+
+def test_item():
+    assert tr.parse_item("001") == "001"
+    assert tr.parse_item(101.0) == "101"
+    with pytest.raises(ValueError):
+        tr.parse_item(1.5)
+
+
+def test_required_fields():
+    for header in ("ITEM", "PROJETO", "STATUS"):
+        row = sample_row()
+        row.values[header] = " "
+        with pytest.raises(ValueError, match=f"Linha 8, {header}: campo obrigatório"):
+            tr.transform_row(row)
+
+
+def test_error_location():
+    row = sample_row()
+    row.values["DATA: INÍCIO"] = "31/02/2025"
+    with pytest.raises(ValueError, match="Linha 8, DATA: INÍCIO"):
+        tr.transform_row(row)

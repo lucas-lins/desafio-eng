@@ -1,8 +1,7 @@
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from tratamento.extract import header_key
-
+from tratamento.extract import RawRow, header_key
 
 def text(value: object) -> str | None:
     # zero é uma prioridade possível na planilha
@@ -44,7 +43,7 @@ def parse_progress(value: object) -> Decimal | None:
     raw = text(value)
     if raw is None:
         return None
-    # decidi arredondar porcentagem considerando só inteiro
+    # padronizando os percentuais mantendo decimais
     number = raw.removesuffix("%").strip().replace(",", ".")
     try:
         progress = Decimal(number)
@@ -115,3 +114,54 @@ def parse_exclusive(value: object) -> bool | None:
     if key not in {"sim", "nao"}:
         raise ValueError("Dedicação exclusiva inválida")
     return key == "sim"
+
+def parse_item(value: object) -> str | None:
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError("ITEM fracionário")
+        value = int(value)
+    raw = text(value)
+    if raw is not None and not raw.isdecimal():
+        raise ValueError("ITEM inválido")
+    return raw
+
+
+def parse_priority(value: object) -> int | None:
+    raw = text(value)
+    return None if raw is None else int(raw)
+
+
+# cada cabeçalho aponta para o nome de saída e a função que trata o valor
+FIELDS = {
+    "ITEM": ("source_item", parse_item),
+    "Impacto": ("impact", lambda v: category(v, IMPACT)),
+    "Urgência": ("urgency", lambda v: category(v, URGENCY)),
+    "Esforço": ("effort", lambda v: category(v, EFFORT)),
+    "Prioridade": ("source_priority", parse_priority),
+    "PROJETO": ("project_name", text),
+    "STATUS": ("status", lambda v: category(v, STATUS)),
+    "Exige dedicação exclusiva?": ("exclusive", parse_exclusive),
+    "Prazo estimado": ("estimated_days", parse_days),
+    "OBJETIVO": ("objective", text),
+    "Área": ("area_name", lambda v: category(v, AREA)),
+    "SOLICITANTE": ("requester", text),
+    "DATA: INÍCIO": ("start_date", parse_date),
+    "DATA: FIM": ("end_date", parse_end_date),
+    "PROGRESSO %": ("progress_pct", parse_progress),
+    "OBSERVAÇÃO": ("notes", text),
+    "RESPONSÁVEL": ("assignee", text),
+}
+
+
+def transform_row(row: RawRow) -> dict[str, object]:
+    result = {}
+    for header, (field, convert) in FIELDS.items():
+        try:
+            value = convert(row.values[header])
+        except ValueError as exc:
+            raise ValueError(f"Linha {row.line}, {header}: valor inválido") from exc
+
+        if header in {"ITEM", "PROJETO", "STATUS"} and value is None:
+            raise ValueError(f"Linha {row.line}, {header}: campo obrigatório")
+        result[field] = value
+    return result
