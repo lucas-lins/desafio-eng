@@ -21,3 +21,16 @@ Desktop.ini
 
 .vscode/
 .idea/
+
+.secrets/
+*.xlsx
+*.xlsm
+*.pem
+*.key
+*.pfx
+*.dump
+*.backup
+*.sql.gz
+*.log
+
+.envrc

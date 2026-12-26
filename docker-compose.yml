@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?falta env var POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?falta env var POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta env var POSTGRES_PASSWORD}
+
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+
+    volumes:
+      # Preserva os dados mesmo após recriar o contêiner.
+      - pgdata:/var/lib/postgresql/data
+
+    healthcheck: &pg_health # Aguarda o PostgreSQL aceitar conexões TCP.
+      test:
+        [
+          "CMD-SHELL",
+          'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"',
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  db_test:
+    image: postgres:17
+
+    profiles: ["test"]
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_TEST_DB:?falta env var POSTGRES_TEST_DB}
+      POSTGRES_USER: ${POSTGRES_TEST_USER:?falta env var POSTGRES_TEST_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:?falta env var POSTGRES_TEST_PASSWORD}
+
+    ports:
+      - "127.0.0.1:${POSTGRES_TEST_PORT:-55432}:5432"
+
+    tmpfs:
+      # Descarta os dados de teste ao parar o contêiner.
+      - /var/lib/postgresql/data
+
+    healthcheck: *pg_health
+
+volumes:
+  pgdata:
