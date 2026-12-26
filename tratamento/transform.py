@@ -1,6 +1,7 @@
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from tratamento.extract import header_key
 
 
 def text(value: object) -> str | None:
@@ -52,3 +53,65 @@ def parse_progress(value: object) -> Decimal | None:
     if not progress.is_finite() or not 0 <= progress <= 100:
         raise ValueError("Progresso fora do intervalo de 0 a 100")
     return progress
+
+IMPACT = {
+    "baixo": "Baixo",
+    "baixa": "Baixo",
+    "medio": "Médio",
+    "media": "Médio",
+    "alto": "Alto",
+    "alta": "Alto",
+    "critico": "Crítico",
+    "critica": "Crítico",
+}
+URGENCY = {
+    "baixa": "Baixa",
+    "baixo": "Baixa",
+    "media": "Média",
+    "medio": "Média",
+    "alta": "Alta",
+    "alto": "Alta",
+    "critica": "Crítica",
+    "critico": "Crítica",
+}
+EFFORT = {
+    "baixo": "Baixo",
+    "baixa": "Baixo",
+    "medio": "Médio",
+    "media": "Médio",
+    "alto": "Alto",
+    "alta": "Alto",
+    "muito alto": "Muito Alto",
+    "muito alta": "Muito Alto",
+}
+STATUS = {
+    "planejamento": "Planejamento", "em andamento": "Em Andamento",
+    "suspenso": "Suspenso", "concluido": "Concluído", "cancelado": "Cancelado",
+}
+AREA = {
+    # considerei ti e tic a msm coisa
+    "ti": "TI", "t.i": "TI", "t.i.c": "TI",
+    "seguranca": "Segurança", "banco de dados": "Banco de Dados",
+    "desenvolvimento": "Desenvolvimento", "infraestrutura": "Infraestrutura",
+}
+
+
+def category(value: object, options: dict[str, str]) -> str | None:
+    raw = text(value)
+    if raw is None:
+        return None
+    # Só a chave perde os acentos. O valor de saída mantém a grafia do mapa.
+    key = header_key(raw)
+    if key not in options:
+        raise ValueError("Categoria desconhecida")
+    return options[key]
+
+
+def parse_exclusive(value: object) -> bool | None:
+    raw = text(value)
+    if raw is None:
+        return None
+    key = header_key(raw)
+    if key not in {"sim", "nao"}:
+        raise ValueError("Dedicação exclusiva inválida")
+    return key == "sim"
