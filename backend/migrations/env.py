@@ -3,6 +3,7 @@ from alembic.util import CommandError
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.database import Base, check_target, migration_engine
+from backend import models
 
 def apply(conn, target):
     check_target(conn, target)
