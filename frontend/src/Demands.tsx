@@ -1,3 +1,4 @@
+import DeleteDemand, { type Row } from './DeleteDemand'
 import DemandForm from './DemandForm'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { User } from './auth'
@@ -24,32 +25,40 @@ function date(value: string | null) {
   return value ? value.split('-').reverse().join('/') : '—'
 }
 
-function Results({ data, edit }: { data: DemandPage; edit?: (id: number) => void }) {
+type Actions = { edit: (id: number) => void; remove: (row: Row) => void }
+
+function Results({ data, actions }: { data: DemandPage; actions?: Actions }) {
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Demandas encontradas">
       <table>
         <thead><tr>
           <th>Item</th><th>Projeto</th><th>Área</th><th>Status</th>
           <th>Impacto</th><th>Urgência</th><th>Data final</th><th>Progresso</th>
-          {edit && <th>Ações</th>}
+          {actions && <th>Ações</th>}
         </tr></thead>
         <tbody>
           {data.items.map(row => (
             <tr key={row.id}>
-              <th scope="row">{row.source_item ?? '—'}</th>
-              <td>{row.project_name}</td>
-              <td>{row.area_name ?? '—'}</td>
-              <td><span className="badge" data-status={row.status}>{row.status}</span></td>
-              <td>{row.impact ?? '—'}</td><td>{row.urgency ?? '—'}</td>
-              <td>{date(row.end_date)}</td>
-              <td>{row.progress_pct === null ? '—' : (
+              <th scope="row" data-label="Item">{row.source_item ?? '—'}</th>
+              <td data-label="Projeto">{row.project_name}</td>
+              <td data-label="Área">{row.area_name ?? '—'}</td>
+              <td data-label="Status"><span className="badge" data-status={row.status}>{row.status}</span></td>
+              <td data-label="Impacto">{row.impact ?? '—'}</td><td data-label="Urgência">{row.urgency ?? '—'}</td>
+              <td data-label="Data final">{date(row.end_date)}</td>
+              <td data-label="Progresso">{row.progress_pct === null ? '—' : (
                 <div className="progress">
                   <progress value={row.progress_pct} max={100} aria-label="Progresso" />
                   {row.progress_pct.toLocaleString('pt-BR')}%
                 </div>
               )}</td>
-              {edit && <td><button className="secondary" onClick={() => edit(row.id)}
-                aria-label={'Editar demanda ' + (row.source_item ?? '#' + row.id)}>Editar</button></td>}
+              {actions && <td className="actions-cell">
+                <div className="row-actions">
+                  <button className="secondary" onClick={() => actions.edit(row.id)}
+                    aria-label={'Editar demanda ' + (row.source_item ?? '#' + row.id)}>Editar</button>
+                  <button className="secondary remove" onClick={() => actions.remove(row)}
+                    aria-label={'Excluir demanda ' + (row.source_item ?? '#' + row.id)}>Excluir</button>
+                </div>
+              </td>}
             </tr>
           ))}
         </tbody>
@@ -65,7 +74,20 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
   const [failed, setFailed] = useState(false)
   const admin = user.role === 'admin'
   const [editor, setEditor] = useState<number | 'new' | null>(null)
+  const [removing, setRemoving] = useState<Row | null>(null)
   const [notice, setNotice] = useState('')
+
+  function openRemoval(row: Row) {
+    setNotice('')
+    setRemoving(row)
+  }
+
+  function refreshAfterRemoval(message: string) {
+    setRemoving(null)
+    setNotice(message)
+    // A consulta ajusta a página se o último registro tiver sido removido.
+    setQuery(current => ({ ...current }))
+  }
 
   function openEditor(target: number | 'new') {
     setNotice('')
@@ -145,6 +167,10 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
           {admin && <button disabled={!refs} onClick={() => openEditor('new')}>Nova demanda</button>}
         </div>
         {notice && <p className="notice" role="status">{notice}</p>}
+        {admin && removing && (
+          <DeleteDemand row={removing} onCancel={() => setRemoving(null)}
+            onRefresh={refreshAfterRemoval} onExpired={onExpired} />
+        )}
         {admin && editor !== null && refs && (
           <DemandForm target={editor} choices={refs} onClose={() => setEditor(null)}
             onSaved={saved} onExpired={onExpired} />
@@ -184,7 +210,7 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
           : !data ? <p className="feedback" role="status">Carregando demandas…</p>
           : data.total === 0 ? <p className="feedback" role="status">Nenhuma demanda encontrada.</p>
           : <>
-            <Results data={data} edit={admin ? openEditor : undefined} />
+            <Results data={data} actions={admin ? { edit: openEditor, remove: openRemoval } : undefined} />
             <footer>
               <span role="status">{first}–{first + data.items.length - 1} de {data.total}</span>
               <label>Por página<select value={query.size}
