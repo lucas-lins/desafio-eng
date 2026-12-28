@@ -132,8 +132,7 @@ Itens abaixo **não são obrigatórios**, mas são ótimos diferenciais caso voc
 - **Dashboard conectado às suas `VIEW`s:** página enxuta em Power BI (`.pbix` + prints), Metabase (no Docker Compose) ou aba de Insights no próprio frontend.
 - **Automação de extração da plataforma online:** script (ex.: Playwright, Selenium ou Requests) com retries e tratamento de erros para baixar a planilha automaticamente:
   - **URL:** https://desafioti.engeconsult.com.br/
-  - **Usuário:** `candidato`
-  - **Senha:** `123456`
+  - Para o download, configure `ENGECONSULT_USER` e `ENGECONSULT_PASSWORD` no `.env` local.
 - **Processamento assíncrono** na importação (ex.: Redis + Celery ou goroutines/worker).
 - **Pipeline simples de CI** (ex.: GitHub Actions rodando lint e testes).
 - **IA aplicada sobre os dados** (ex.: resumo executivo ou consulta em linguagem natural via LLM).
