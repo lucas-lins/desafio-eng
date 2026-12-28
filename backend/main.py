@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from backend.api_database import api_engine
 from backend.auth import router as auth_router
+from backend.demands import areas, demands, projects
 
 
 def create_app(target="dev"):
@@ -19,6 +20,9 @@ def create_app(target="dev"):
 
     application = FastAPI(title="Gestão de demandas", lifespan=lifespan)
     application.include_router(auth_router)
+    application.include_router(demands)
+    application.include_router(projects)
+    application.include_router(areas)
 
     @application.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
