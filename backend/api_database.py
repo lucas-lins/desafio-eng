@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from backend.db_config import settings_for
 
-
 def api_settings(target, values):
     if target not in ("dev", "test"):
         raise ValueError("Escolha dev ou test")

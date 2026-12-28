@@ -40,7 +40,7 @@ def check_access(conn, role, schema="public"):
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = :schema AND c.relkind IN ('r','p','m','v','f')
     """), params)
-    allowed = {"projects", "areas", "demands"}
+    allowed = {"projects", "areas", "demands", "users"}
     found = set()
     for row in tables:
         if (row.extra or row.removable != (row.relname == "demands")
@@ -78,7 +78,7 @@ def configure(conn, cfg, schema="public"):
             cur.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(role, sql.Literal(verifier)))
         cur.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(cfg.database), role))
         cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema), role))
-        for table in ("projects", "areas", "demands"):
+        for table in ("projects", "areas", "demands", "users"):
             cur.execute(sql.SQL("GRANT SELECT ON {} TO {}").format(sql.Identifier(schema, table), role))
         fields = sql.SQL(", ").join(map(sql.Identifier, EDITABLE))
         cur.execute(sql.SQL("GRANT INSERT ({}), UPDATE ({}, updated_at), DELETE ON {} TO {}")

@@ -87,3 +87,20 @@ class Demand(Audit, Base):
             name="ck_status",
         ),
     )
+
+
+class User(Audit, Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, Identity(always=True), primary_key=True)
+    username = Column(Text, nullable=False)
+    password_hash = Column(Text, nullable=False)
+    role = Column(Text, nullable=False)
+    is_active = Column(Boolean, nullable=False, server_default="true")
+    __table_args__ = (
+        PrimaryKeyConstraint(name="pk_users"),
+        UniqueConstraint("username", name="uq_users_username"),
+        CheckConstraint("username ~ '^[a-z0-9_.-]{1,64}$'", name="ck_users_username"),
+        CheckConstraint("role IN ('admin', 'viewer')", name="ck_users_role"),
+        CheckConstraint("password_hash LIKE '$argon2id$%'", name="ck_users_hash"),
+    )
