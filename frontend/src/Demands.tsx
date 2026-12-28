@@ -1,3 +1,4 @@
+import DemandForm from './DemandForm'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { User } from './auth'
 import {
@@ -23,13 +24,14 @@ function date(value: string | null) {
   return value ? value.split('-').reverse().join('/') : '—'
 }
 
-function Results({ data }: { data: DemandPage }) {
+function Results({ data, edit }: { data: DemandPage; edit?: (id: number) => void }) {
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Demandas encontradas">
       <table>
         <thead><tr>
           <th>Item</th><th>Projeto</th><th>Área</th><th>Status</th>
           <th>Impacto</th><th>Urgência</th><th>Data final</th><th>Progresso</th>
+          {edit && <th>Ações</th>}
         </tr></thead>
         <tbody>
           {data.items.map(row => (
@@ -46,6 +48,8 @@ function Results({ data }: { data: DemandPage }) {
                   {row.progress_pct.toLocaleString('pt-BR')}%
                 </div>
               )}</td>
+              {edit && <td><button className="secondary" onClick={() => edit(row.id)}
+                aria-label={'Editar demanda ' + (row.source_item ?? '#' + row.id)}>Editar</button></td>}
             </tr>
           ))}
         </tbody>
@@ -59,6 +63,23 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
   const [query, setQuery] = useState({ filters: '', page: 1, size: 10 })
   const [data, setData] = useState<DemandPage | null>(null)
   const [failed, setFailed] = useState(false)
+  const admin = user.role === 'admin'
+  const [editor, setEditor] = useState<number | 'new' | null>(null)
+  const [notice, setNotice] = useState('')
+
+  function openEditor(target: number | 'new') {
+    setNotice('')
+    setEditor(target)
+  }
+
+  function saved() {
+    const creating = editor === 'new'
+    setEditor(null)
+    setNotice(creating ? 'Demanda cadastrada.' : 'Demanda atualizada.')
+    // A API mostra os cadastros mais recentes na primeira página.
+    setQuery(current => ({ ...current, page: creating ? 1 : current.page }))
+  }
+
   const [more, setMore] = useState(false)
 
   useEffect(() => {
@@ -119,7 +140,15 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
       </div></header>
       <main>
         {error && <p role="alert">{error}</p>}
-        <h1>Demandas</h1>
+        <div className="list-title">
+          <h1>Demandas</h1>
+          {admin && <button disabled={!refs} onClick={() => openEditor('new')}>Nova demanda</button>}
+        </div>
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {admin && editor !== null && refs && (
+          <DemandForm target={editor} choices={refs} onClose={() => setEditor(null)}
+            onSaved={saved} onExpired={onExpired} />
+        )}
         <form className="filters" onSubmit={filter}
           onReset={() => { setMore(false); setQuery({ ...query, filters: '', page: 1 }) }}>
           <div className="fields">
@@ -155,7 +184,7 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
           : !data ? <p className="feedback" role="status">Carregando demandas…</p>
           : data.total === 0 ? <p className="feedback" role="status">Nenhuma demanda encontrada.</p>
           : <>
-            <Results data={data} />
+            <Results data={data} edit={admin ? openEditor : undefined} />
             <footer>
               <span role="status">{first}–{first + data.items.length - 1} de {data.total}</span>
               <label>Por página<select value={query.size}
