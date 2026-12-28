@@ -7,6 +7,7 @@ from backend.api_database import api_engine
 from backend.auth import router as auth_router
 from backend.demands import areas, demands, projects
 from backend.http_config import configure_http
+from backend.insights import router as insights_router
 
 
 def create_app(target="dev"):
@@ -28,6 +29,7 @@ def create_app(target="dev"):
     application.include_router(demands)
     application.include_router(projects)
     application.include_router(areas)
+    application.include_router(insights_router)
 
     @application.get("/health")
     def health():

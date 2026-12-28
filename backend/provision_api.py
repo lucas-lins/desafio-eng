@@ -8,6 +8,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api_database import api_engine, read_api_settings
 from backend.database import check_target, migration_engine
+from backend.provision_bi import VIEWS
+
+READABLE = ("projects", "areas", "demands", "users", "sessions", *VIEWS)
 
 
 # O ITEM é atribuído somente pela importação. O banco gera o ID e a data de criação
@@ -40,7 +43,7 @@ def check_access(conn, role, schema="public"):
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = :schema AND c.relkind IN ('r','p','m','v','f')
     """), params)
-    allowed = {"projects", "areas", "demands", "users", "sessions"}
+    allowed = set(READABLE)
     found = set()
     for row in tables:
         if (row.extra or row.removable != (row.relname in ("demands", "sessions"))
@@ -81,7 +84,7 @@ def configure(conn, cfg, schema="public"):
             cur.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(role, sql.Literal(verifier)))
         cur.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(cfg.database), role))
         cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema), role))
-        for table in ("projects", "areas", "demands", "users", "sessions"):
+        for table in READABLE:
             cur.execute(sql.SQL("GRANT SELECT ON {} TO {}").format(sql.Identifier(schema, table), role))
         # O logout remove a sessão. A API não pode estender a validade por UPDATE.
         cur.execute(sql.SQL("GRANT INSERT (user_id, token_hash, expires_at), DELETE ON {} TO {}")
