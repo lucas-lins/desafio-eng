@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from unicodedata import combining, normalize
 from openpyxl import load_workbook
@@ -42,7 +43,7 @@ def column_map(header: tuple) -> dict[str, int]:
     return positions
 
 
-def read_rows(path: str | Path) -> list[RawRow]:
+def read_rows(path: str | Path | BytesIO) -> list[RawRow]:
     workbook = load_workbook(path, read_only=True, data_only=False)
     try:
         if "Projetos" not in workbook.sheetnames:
