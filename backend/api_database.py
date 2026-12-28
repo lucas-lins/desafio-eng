@@ -33,9 +33,12 @@ def read_api_settings(target):
 
 
 def api_engine(target):
+    host = "127.0.0.1" if target == "test" else os.getenv("API_DB_HOST", "127.0.0.1")
+    if host not in {"127.0.0.1", "db"}:
+        raise ValueError("API_DB_HOST inválido")
     cfg = read_api_settings(target)
     url = URL.create("postgresql+psycopg", username=cfg.username, password=cfg.password,
-                     host="127.0.0.1", port=cfg.port, database=cfg.database)
+                     host=host, port=cfg.port, database=cfg.database)
     return create_engine(url, hide_parameters=True, pool_pre_ping=True,
                          connect_args={"connect_timeout": 5})
 
