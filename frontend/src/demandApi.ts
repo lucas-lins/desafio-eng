@@ -66,6 +66,12 @@ export async function getInsights(signal: AbortSignal) {
   if (!Array.isArray(data.areas) || !Array.isArray(data.projetos) ||
       !Array.isArray(data.criticidade) || !count(data.qualidade?.total) ||
       !count(data.qualidade.revisar) || data.qualidade.revisar > data.qualidade.total ||
+      !data.areas.every(a => typeof a.area === 'string' && count(a.total) &&
+        count(a.esforco_elevado) && count(a.dedicacao_exclusiva)) ||
+      !data.projetos.every(p => typeof p.projeto === 'string' && count(p.total) &&
+        count(p.ativas) && p.ativas <= p.total && Number.isFinite(p.participacao_pct)) ||
+      ![data.qualidade.sem_data_final, data.qualidade.concluidas_abaixo_100,
+        data.qualidade.concluidas_sem_progresso, data.qualidade.datas_invertidas].every(count) ||
       !data.criticidade.every(row => typeof row.criticidade === 'string' && count(row.total))) {
     throw new Error()
   }

@@ -1,3 +1,4 @@
+import PortfolioCharts from './PortfolioCharts'
 import { useEffect, useState } from 'react'
 import WorkspaceHeader, { type PageProps } from './WorkspaceHeader'
 import { getInsights, SessionExpired, type Portfolio } from './demandApi'
@@ -9,12 +10,15 @@ function Summary({ data }: { data: Portfolio }) {
   const active = data.criticidade.reduce((sum, row) => sum + row.total, 0)
   const critical = data.criticidade.find(row => row.criticidade === 'Crítica')?.total ?? 0
   return (
+    <>
     <dl className="indicators">
       <div><dt>Total de demandas</dt><dd>{total}</dd></div>
       <div><dt>Ativas</dt><dd>{active}</dd></div>
       <div><dt>Ativas críticas</dt><dd>{critical}</dd></div>
       <div><dt>Cadastros a revisar</dt><dd>{revisar}</dd></div>
     </dl>
+    <PortfolioCharts data={data} />
+    </>
   )
 }
 
