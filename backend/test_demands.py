@@ -76,6 +76,25 @@ async def test_queries_by_role(application, sample, name):
             assert all(set(r) == {"id", "name"} for r in rows)
 
 
+@pytest.mark.parametrize("name", ["viewer", "admin"])
+async def test_filter_by_id(application, sample, name):
+    imported, _, manual, *_ = sample
+    app, password = application
+    async with browser(app) as client:
+        await login(client, name, password)
+        # O mesmo filtro encontra registros com e sem ITEM na planilha.
+        for key, item in ((imported, "001"), (manual, None)):
+            result = await client.get("/demandas", params={"id": key})
+            assert result.status_code == 200
+            page = result.json()
+            assert page["total"] == 1
+            assert [(row["id"], row["source_item"]) for row in page["items"]] == [(key, item)]
+        result = await client.get("/demandas", params={"id": manual, "status": "Planejamento"})
+        assert result.json()["total"] == 0
+        result = await client.get("/demandas", params={"id": max(imported, manual) + 100})
+        assert result.json()["items"] == []
+
+
 async def test_combined_filters(application, sample):
     first, second, _, project, area = sample
     app, password = application
@@ -112,7 +131,8 @@ async def test_invalid_parameters_and_missing_demand(application):
     async with browser(app) as client:
         await login(client, "viewer", password)
         assert (await client.get("/demandas/1")).status_code == 404
-        for suffix in ("/0", "/abc", "?page=0", "?page_size=101", "?area_id=-1",
+        for suffix in ("/0", "/abc", "?id=0", "?id=-1", "?id=2147483648", "?id=abc",
+                       "?page=0", "?page_size=101", "?area_id=-1",
                        "?status=inexistente", "?role=admin", "?source_item=x"):
             assert (await client.get("/demandas" + suffix)).status_code == 422
         assert (await client.get("/demandas")).json()["total"] == 0

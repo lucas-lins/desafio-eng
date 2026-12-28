@@ -52,7 +52,7 @@ beforeEach(() => {
     const page_size = Number(url.searchParams.get('page_size'))
     const count = Math.max(0, Math.min(page_size, total - (page - 1) * page_size))
     const items = Array.from({ length: count }, (_, index) => ({
-      ...row, id: 37 + index, source_item: index ? String(index + 100) : '004',
+      ...row, id: 37 + index, source_item: index ? null : '004',
     }))
     return Response.json({ items, total, page, page_size })
   })
@@ -89,14 +89,23 @@ it('oculta todas as operações de escrita para viewer', async () => {
   expect(screen.queryByRole('button', { name: /Nova demanda|Editar|Excluir/ })).toBeNull()
 })
 
-it('volta à primeira página e preserva zeros à esquerda no filtro', async () => {
+it('exibe o ID de demandas importadas e manuais', async () => {
+  total = 2
+  await openList()
+  expect(screen.getByRole('columnheader', { name: 'ID' })).toBeTruthy()
+  expect(screen.getAllByRole('rowheader').map(cell => cell.textContent)).toEqual(['37', '38'])
+  expect(screen.getByRole('button', { name: 'Editar demanda 38' })).toBeTruthy()
+})
+
+it('volta à primeira página ao filtrar pelo ID', async () => {
   total = 11
   await openList()
   click('Próxima')
   await screen.findByText('11–11 de 11')
-  change(screen.getByPlaceholderText('Nº do item'), '004')
+  change(screen.getByLabelText('ID'), '37')
   click('Aplicar filtros')
-  await waitFor(() => expect(queries.at(-1)?.get('source_item')).toBe('004'))
+  await waitFor(() => expect(queries.at(-1)?.get('id')).toBe('37'))
+  expect(queries.at(-1)?.has('source_item')).toBe(false)
   expect(queries.at(-1)?.get('page')).toBe('1')
 })
 
@@ -119,8 +128,9 @@ it('valida datas antes do cadastro e não envia ITEM', async () => {
 
 it('envia somente a alteração ao limpar um campo', async () => {
   await openList()
-  click('Editar demanda 004')
-  change(await screen.findByLabelText('Objetivo'), '')
+  click('Editar demanda 37')
+  expect(await screen.findByText('Item de origem: 004')).toBeTruthy()
+  change(screen.getByLabelText('Objetivo'), '')
   click('Salvar')
   await screen.findByText('Demanda atualizada.')
   expect(writes[0].method).toBe('PATCH')
@@ -129,7 +139,7 @@ it('envia somente a alteração ao limpar um campo', async () => {
 
 it('avisa sobre reimportação e permite cancelar sem excluir', async () => {
   await openList()
-  click('Excluir demanda 004')
+  click('Excluir demanda 37')
   expect(screen.getByText(/próxima importação/)).toBeTruthy()
   click('Cancelar')
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -141,7 +151,7 @@ it('exclui uma única vez e volta da última página vazia', async () => {
   await openList()
   click('Próxima')
   await screen.findByText('11–11 de 11')
-  click('Excluir demanda 004')
+  click('Excluir demanda 37')
   const confirm = screen.getByRole('button', { name: 'Confirmar exclusão' })
   fireEvent.click(confirm)
   fireEvent.click(confirm)
@@ -153,7 +163,7 @@ it('exclui uma única vez e volta da última página vazia', async () => {
 it.each([403, 409, 503])('preserva o diálogo em caso de erro %i', async status => {
   deletion = status
   await openList()
-  click('Excluir demanda 004')
+  click('Excluir demanda 37')
   click('Confirmar exclusão')
   await within(screen.getByRole('dialog')).findByRole('alert')
   expect(screen.queryByText('Demanda excluída.')).toBeNull()
@@ -162,7 +172,7 @@ it.each([403, 409, 503])('preserva o diálogo em caso de erro %i', async status 
 it('atualiza a lista se outra pessoa já excluiu a demanda', async () => {
   deletion = 404
   await openList()
-  click('Excluir demanda 004')
+  click('Excluir demanda 37')
   click('Confirmar exclusão')
   await screen.findByText('Nenhuma demanda encontrada.')
   expect(screen.queryByText('Demanda excluída.')).toBeNull()
@@ -171,7 +181,7 @@ it('atualiza a lista se outra pessoa já excluiu a demanda', async () => {
 it('volta ao login quando a sessão expira durante a exclusão', async () => {
   deletion = 401
   await openList()
-  click('Excluir demanda 004')
+  click('Excluir demanda 37')
   click('Confirmar exclusão')
   await screen.findByLabelText('Usuário')
 })

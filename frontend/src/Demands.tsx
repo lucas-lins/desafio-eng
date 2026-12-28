@@ -32,14 +32,14 @@ function Results({ data, actions }: { data: DemandPage; actions?: Actions }) {
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Demandas encontradas">
       <table>
         <thead><tr>
-          <th>Item</th><th>Projeto</th><th>Área</th><th>Status</th>
+          <th>ID</th><th>Projeto</th><th>Área</th><th>Status</th>
           <th>Impacto</th><th>Urgência</th><th>Data final</th><th>Progresso</th>
           {actions && <th>Ações</th>}
         </tr></thead>
         <tbody>
           {data.items.map(row => (
             <tr key={row.id}>
-              <th scope="row" data-label="Item">{row.source_item ?? '—'}</th>
+              <th scope="row" data-label="ID">{row.id}</th>
               <td data-label="Projeto">{row.project_name}</td>
               <td data-label="Área">{row.area_name ?? '—'}</td>
               <td data-label="Status"><span className="badge" data-status={row.status}>{row.status}</span></td>
@@ -54,9 +54,9 @@ function Results({ data, actions }: { data: DemandPage; actions?: Actions }) {
               {actions && <td className="actions-cell">
                 <div className="row-actions">
                   <button className="secondary" onClick={() => actions.edit(row.id)}
-                    aria-label={'Editar demanda ' + (row.source_item ?? '#' + row.id)}>Editar</button>
+                    aria-label={'Editar demanda ' + row.id}>Editar</button>
                   <button className="secondary remove" onClick={() => actions.remove(row)}
-                    aria-label={'Excluir demanda ' + (row.source_item ?? '#' + row.id)}>Excluir</button>
+                    aria-label={'Excluir demanda ' + row.id}>Excluir</button>
                 </div>
               </td>}
             </tr>
@@ -139,7 +139,7 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
     event.preventDefault()
     const params = new URLSearchParams()
     new FormData(event.currentTarget).forEach((value, key) => {
-      if (typeof value === 'string' && value !== '') params.set(key, value)
+      if (typeof value === 'string' && value !== '') params.set(key, key === 'id' ? String(Number(value)) : value)
     })
     setQuery({ ...query, filters: params.toString(), page: 1 })
   }
@@ -178,8 +178,8 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
         <form className="filters" onSubmit={filter}
           onReset={() => { setMore(false); setQuery({ ...query, filters: '', page: 1 }) }}>
           <div className="fields">
-            <label>Item<input name="source_item" inputMode="numeric" pattern="[0-9]+"
-              title="Informe apenas números" placeholder="Nº do item" /></label>
+            <label>ID<input name="id" type="number" inputMode="numeric" min="1" max="2147483647"
+              step="1" placeholder="ID da demanda" /></label>
             <label>Projeto<select name="project_id"><option value="">Todos</option>
               {refs?.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label>

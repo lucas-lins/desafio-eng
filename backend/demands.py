@@ -35,7 +35,7 @@ def list_demands(filters: Annotated[DemandFilters, Query()], db: Database,
                  response: Response) -> DemandPage:
     response.headers["Cache-Control"] = "no-store"
     conditions = []
-    for column in (Demand.status, Demand.project_id, Demand.area_id, Demand.impact,
+    for column in (Demand.id, Demand.status, Demand.project_id, Demand.area_id, Demand.impact,
                    Demand.urgency, Demand.effort, Demand.exclusive, Demand.source_item):
         value = getattr(filters, column.key)
         if value is not None:
