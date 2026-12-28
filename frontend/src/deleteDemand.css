@@ -1,0 +1,57 @@
+.remove-dialog {
+  width: min(92vw, 29rem);
+  max-height: 90svh;
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+  color: #132f43;
+}
+.remove-dialog::backdrop { background: #0b183680; }
+.remove-dialog h2 { margin: 0 0 1rem; }
+.remove-dialog p { margin: .4rem 0 1rem; }
+.row-actions { display: flex; gap: .5rem; justify-content: flex-end; }
+.remove-dialog .row-actions { flex-wrap: wrap; margin-top: 1.5rem; }
+.workspace button.remove { color: #a22b36; border-color: #e7c4ca; }
+.workspace button.remove:hover:not(:disabled) { color: #872331; background: #fff0f1; }
+.workspace button.danger { background: #aa2436; color: white; }
+.workspace button.danger:hover:not(:disabled) { background: #8c1829; color: white; }
+@media (max-width: 740px) {
+  .workspace .table-scroll { overflow: visible; }
+  .workspace table, .workspace tbody { display: block; }
+  .workspace thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .workspace tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .85rem;
+    padding: 1rem;
+    border-bottom: 1px solid #dfe5ef;
+  }
+  .workspace .results tbody tr > :is(td, th) {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    max-width: none;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .workspace tbody [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 500;
+    font-size: .78rem;
+    color: #516580;
+    margin-bottom: .25rem;
+  }
+  .workspace tbody .actions-cell { grid-column: 1 / -1; }
+  .workspace .row-actions button { flex: 1; min-height: 44px; }
+  .workspace .progress { flex-wrap: wrap; gap: .35rem; }
+  .workspace .progress progress { max-width: 100%; }
+  .workspace .badge { display: inline-block; }
+}

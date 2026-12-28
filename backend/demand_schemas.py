@@ -12,6 +12,7 @@ Effort = Literal["Baixo", "Médio", "Alto", "Muito Alto"]
 
 class DemandFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    id: PositiveInt | None = Field(default=None, le=2147483647)
     page: int = Field(default=1, ge=1, le=2147483647)
     page_size: int = Field(default=10, ge=1, le=100)
     status: Status | None = None
