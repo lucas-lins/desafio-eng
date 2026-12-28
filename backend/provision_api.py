@@ -40,10 +40,10 @@ def check_access(conn, role, schema="public"):
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = :schema AND c.relkind IN ('r','p','m','v','f')
     """), params)
-    allowed = {"projects", "areas", "demands", "users"}
+    allowed = {"projects", "areas", "demands", "users", "sessions"}
     found = set()
     for row in tables:
-        if (row.extra or row.removable != (row.relname == "demands")
+        if (row.extra or row.removable != (row.relname in ("demands", "sessions"))
                 or row.any_read != (row.relname in allowed)):
             raise RuntimeError("Permissões inesperadas nas tabelas da API")
         if row.readable:
@@ -62,7 +62,10 @@ def check_access(conn, role, schema="public"):
     for row in columns:
         editable = row.relname == "demands" and row.attname in EDITABLE
         update = editable or (row.relname == "demands" and row.attname == "updated_at")
-        if row.can_insert != editable or row.can_update != update:
+        session_field = row.relname == "sessions" and row.attname in (
+            "user_id", "token_hash", "expires_at"
+        )
+        if row.can_insert != (editable or session_field) or row.can_update != update:
             raise RuntimeError("Permissões inesperadas nas colunas da API")
 
 
@@ -78,8 +81,11 @@ def configure(conn, cfg, schema="public"):
             cur.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(role, sql.Literal(verifier)))
         cur.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(cfg.database), role))
         cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema), role))
-        for table in ("projects", "areas", "demands", "users"):
+        for table in ("projects", "areas", "demands", "users", "sessions"):
             cur.execute(sql.SQL("GRANT SELECT ON {} TO {}").format(sql.Identifier(schema, table), role))
+        # O logout remove a sessão. A API não pode estender a validade por UPDATE.
+        cur.execute(sql.SQL("GRANT INSERT (user_id, token_hash, expires_at), DELETE ON {} TO {}")
+                    .format(sql.Identifier(schema, "sessions"), role))
         fields = sql.SQL(", ").join(map(sql.Identifier, EDITABLE))
         cur.execute(sql.SQL("GRANT INSERT ({}), UPDATE ({}, updated_at), DELETE ON {} TO {}")
                     .format(fields, fields, sql.Identifier(schema, "demands"), role))

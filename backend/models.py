@@ -104,3 +104,21 @@ class User(Audit, Base):
         CheckConstraint("role IN ('admin', 'viewer')", name="ck_users_role"),
         CheckConstraint("password_hash LIKE '$argon2id$%'", name="ck_users_hash"),
     )
+
+
+class AuthSession(Base):
+    __tablename__ = "sessions"
+
+    id = Column(Integer, Identity(always=True), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", name="fk_sessions_user",
+                                         ondelete="CASCADE"), nullable=False)
+    token_hash = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.statement_timestamp(), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        PrimaryKeyConstraint(name="pk_sessions"),
+        UniqueConstraint("token_hash", name="uq_sessions_token_hash"),
+        CheckConstraint("expires_at > created_at", name="ck_sessions_expiry"),
+        Index("ix_sessions_user_id", "user_id"),
+        Index("ix_sessions_expires_at", "expires_at"),
+    )
