@@ -1,0 +1,19 @@
+.workspace .bar { flex-wrap: wrap; }
+.bar nav { display: flex; gap: 1.25rem; margin-left: 1.5rem; }
+.bar nav a {
+  padding: .5rem 0;
+  border-bottom: 3px solid transparent;
+  text-decoration: none;
+  font-weight: 600;
+  color: #516580;
+}
+.bar nav a:hover, .bar nav a[aria-current] { color: #131f6f; border-color: #13a290; }
+.indicators { display: grid; gap: 1rem; grid-template-columns: repeat(4, 1fr); }
+.indicators div { background: white; padding: 1.25rem; border: 1px solid #dfe5ef; border-radius: .9rem; }
+.indicators dt { font-weight: 600; color: #516580; }
+.indicators dd { margin: .4rem 0 0; font-size: 2rem; font-weight: 700; color: #131f6f; }
+@media (max-width: 800px) {
+  .bar nav { order: 1; width: 100%; margin: 0; }
+  .indicators { grid-template-columns: repeat(2, 1fr); gap: .65rem; }
+  .indicators div { padding: .85rem; }
+}
