@@ -4,9 +4,9 @@ from sqlalchemy import text
 from backend.access import protected_router
 from backend.auth import COOKIE
 from backend.main import create_app
-from backend.test_api_database import api_access as api_access
-from backend.test_auth import anyio_backend as anyio_backend, application as application, browser
-from backend.test_schema import migrated as migrated
+from backend.tests.test_api_database import api_access as api_access
+from backend.tests.test_auth import anyio_backend as anyio_backend, application as application, browser
+from backend.tests.test_schema import migrated as migrated
 
 
 pytestmark = pytest.mark.anyio

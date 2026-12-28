@@ -3,10 +3,10 @@ from datetime import date
 import pytest
 
 from backend.models import Area, Demand, Project
-from backend.test_access import login
-from backend.test_api_database import api_access as api_access
-from backend.test_auth import anyio_backend as anyio_backend, application as application, browser
-from backend.test_schema import migrated as migrated
+from backend.tests.test_access import login
+from backend.tests.test_api_database import api_access as api_access
+from backend.tests.test_auth import anyio_backend as anyio_backend, application as application, browser
+from backend.tests.test_schema import migrated as migrated
 
 
 pytestmark = pytest.mark.anyio

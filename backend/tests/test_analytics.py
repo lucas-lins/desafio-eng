@@ -6,7 +6,7 @@ from alembic import command
 from sqlalchemy import inspect, text
 
 from backend.models import Area, Demand, Project
-from backend.test_schema import migrated as migrated, session as session
+from backend.tests.test_schema import migrated as migrated, session as session
 
 
 COLUMNS = {

@@ -14,7 +14,7 @@ from backend import main
 from backend.api_database import api_settings, get_session
 from backend.db_config import Settings
 from backend.provision_api import configure, check_access
-from backend.test_schema import migrated as migrated
+from backend.tests.test_schema import migrated as migrated
 
 
 @pytest.mark.parametrize("target,role", [("test", "desafio_api_test"), ("dev", "desafio_api")])

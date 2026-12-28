@@ -10,8 +10,8 @@ from backend.auth import COOKIE
 from backend.main import create_app
 from backend.models import AuthSession, User
 from backend.passwords import hash_password
-from backend.test_api_database import api_access as api_access
-from backend.test_schema import migrated as migrated
+from backend.tests.test_api_database import api_access as api_access
+from backend.tests.test_schema import migrated as migrated
 
 
 pytestmark = pytest.mark.anyio

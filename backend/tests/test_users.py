@@ -7,8 +7,8 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from backend.models import User
 from backend.passwords import hash_password, verify_password
 from backend.seed_users import SeedError, seed
-from backend.test_api_database import api_access as api_access
-from backend.test_schema import migrated as migrated, session as session
+from backend.tests.test_api_database import api_access as api_access
+from backend.tests.test_schema import migrated as migrated, session as session
 
 
 def test_hash_and_verification():

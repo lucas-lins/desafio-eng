@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.http_config import logger
 from backend.main import create_app
-from backend.test_auth import (
+from backend.tests.test_auth import (
     anyio_backend as anyio_backend, api_access as api_access,
     application as application, browser, migrated as migrated,
 )

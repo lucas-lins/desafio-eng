@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from backend.provision_bi import VIEWS, configure
-from backend.test_schema import migrated as migrated
+from backend.tests.test_schema import migrated as migrated
 
 
 @pytest.fixture

@@ -176,7 +176,7 @@ npm --prefix frontend run build
 
 Os [testes de interface](frontend/tests/App.test.tsx) usam Vitest e respostas simuladas da API. Para conferir a integração real, entre como `admin`, cadastre uma demanda com projeto e status, filtre pelo ID e altere o progresso. Entre como `viewer` e confirme que consegue consultar o registro sem ações de escrita. Volte ao perfil `admin` para excluir o cadastro de teste.
 
-Os [testes da API de insights](backend/test_insights.py) verificam autenticação, acesso pelos dois perfis, carteira vazia e resultados das consultas. Os [testes do painel](frontend/tests/Insights.test.tsx) cobrem também a troca de indicador por área, alertas sobrepostos, falha de carregamento e expiração da sessão.
+Os [testes da API de insights](backend/tests/test_insights.py) verificam autenticação, acesso pelos dois perfis, carteira vazia e resultados das consultas. Os [testes do painel](frontend/tests/Insights.test.tsx) cobrem também a troca de indicador por área, alertas sobrepostos, falha de carregamento e expiração da sessão.
 
 ### Encerrar e retomar
 
