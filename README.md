@@ -1,10 +1,10 @@
 # Gestão de demandas | Engeconsult
 
-A aplicação importa demandas de uma planilha Excel, permite consultar e manter os registros pelo navegador e disponibiliza quatro visões SQL para análise.
+A aplicação importa demandas de uma planilha Excel, permite consultar e manter os registros pelo navegador e apresenta um painel de indicadores alimentado por quatro views SQL.
 
 **React e TypeScript** compõem a interface. O **Nginx** serve a aplicação e encaminha as chamadas de `/api/` para o **FastAPI**. O **PostgreSQL 17** armazena os dados e as sessões. O importador e o Alembic rodam pelo terminal.
 
-[Primeira execução](#primeira-execução) · [Contas de teste](#contas-de-teste) · [Importação](#importação) · [Consultas SQL](#consultas-sql) · [Testes](#testes) · [Documentação de raciocínio](#documentação-de-raciocínio)
+[Primeira execução](#primeira-execução) · [Contas de teste](#contas-de-teste) · [Importação](#importação) · [Dashboard](#dashboard-de-insights) · [Consultas SQL](#consultas-sql) · [Testes](#testes) · [Documentação de raciocínio](#documentação-de-raciocínio)
 
 ## Primeira execução
 
@@ -68,8 +68,8 @@ O terminal solicita e confirma uma senha para cada conta. Escolha **duas senhas 
 
 | Usuário | Senha para entrar | Permissões |
 | --- | --- | --- |
-| `admin` | A escolhida para `admin` no comando acima | Consultar, cadastrar, editar e excluir |
-| `viewer` | A escolhida para `viewer` no comando acima | Consultar, filtrar e paginar |
+| `admin` | A escolhida para `admin` no comando acima | Consultar, cadastrar, editar, excluir e acessar o painel |
+| `viewer` | A escolhida para `viewer` no comando acima | Consultar, filtrar, paginar e acessar o painel |
 
 ### 4. Iniciar a aplicação
 
@@ -111,6 +111,21 @@ Para conferir a idempotência, execute novamente a carga do mesmo arquivo. Se ne
 | Registro importado excluído pela interface | Uma carga posterior pode recriá-lo se o ITEM continuar na planilha. |
 
 A interface exibe e pesquisa pelo **ID interno**. Para demandas importadas, o formulário de edição também mostra o ITEM de origem. O filtro `source_item` continua disponível na API.
+
+## Dashboard de insights
+
+Após importar a planilha, entre como `admin` ou `viewer` e abra a aba [Insights](http://127.0.0.1:8080/insights). O painel mostra a carteira inteira, independentemente dos filtros e da página selecionados em Demandas. Sem registros, a tela informa que a carteira está vazia.
+
+Os cartões mostram o total de demandas, quantas estão ativas, quantas das ativas são críticas e quantos cadastros merecem revisão. São consideradas ativas as demandas em planejamento ou em andamento.
+
+| Indicador | Como interpretar | View de origem |
+| --- | --- | --- |
+| Demandas por área | Use o seletor para comparar o volume total, o esforço elevado ou a dedicação exclusiva. A seleção afeta apenas este gráfico. | `vw_carteira_area` |
+| Concentração por projeto | As barras comparam o número de demandas ativas em até cinco projetos. O texto mostra as ativas em relação ao total de cada projeto. | `vw_concentracao_projeto` |
+| Criticidade das ativas | O gráfico agrupa as demandas por impacto e urgência. Quando falta um desses dados, a demanda permanece no total de ativas como não classificada. | `vw_criticidade_demandas` |
+| Qualidade dos cadastros | Uma demanda pode gerar vários alertas, mas conta uma única vez no cartão de revisão. A falta de data final, por si só, não indica atraso. | `vw_qualidade_cadastro` |
+
+O navegador consulta `GET /api/insights`. O Nginx encaminha a requisição para a [rota autenticada da API](backend/insights.py), que retorna os indicadores agregados. Se o banco já existia antes da inclusão do painel, execute novamente `& $py -m backend.provision_api dev` para conceder à conta da API acesso de leitura às quatro views.
 
 ## Consultas SQL
 
@@ -161,6 +176,8 @@ npm --prefix frontend run build
 
 Os [testes de interface](frontend/tests/App.test.tsx) usam Vitest e respostas simuladas da API. Para conferir a integração real, entre como `admin`, cadastre uma demanda com projeto e status, filtre pelo ID e altere o progresso. Entre como `viewer` e confirme que consegue consultar o registro sem ações de escrita. Volte ao perfil `admin` para excluir o cadastro de teste.
 
+Os [testes da API de insights](backend/test_insights.py) verificam autenticação, acesso pelos dois perfis, carteira vazia e resultados das consultas. Os [testes do painel](frontend/tests/Insights.test.tsx) cobrem também a troca de indicador por área, alertas sobrepostos, falha de carregamento e expiração da sessão.
+
 ### Encerrar e retomar
 
 ```powershell
@@ -187,4 +204,4 @@ A API verifica o perfil a cada operação, exige origem válida nas escritas e m
 
 ### 4. Uso de IA no desenvolvimento
 
-Usei ChatGPT e Codex para discutir a modelagem, preparar scripts e revisar testes. Uma sugestão inicial foi exibir o ITEM da planilha como identificador principal da tabela. Ao cadastrar uma demanda pela interface, percebi que a coluna mostrava um traço, pois o cadastro manual não recebe ITEM de origem. Passei a usar o ID interno na tabela e no filtro da API, mantive o ITEM para a importação e acrescentei testes para os dois tipos de registro. Isso resolveu a identificação dos cadastros manuais sem criar numerações que pudessem conflitar com uma planilha futura.
+Utilizei o ChatGPT (OpenAI), com apoio do Codex, para discutir decisões de modelagem, gerar e revisar trechos de código e elaborar testes automatizados. Uma das sugestões foi usar o ITEM da planilha como identificador na listagem. Ao testar o cadastro manual, percebi que a nova demanda aparecia sem número, pois apenas os registros importados recebem um ITEM de origem. Adotei o ID interno do banco na listagem e no filtro da API e mantive o ITEM como chave de origem para evitar duplicações na reimportação. Para validar a correção, incluí testes de consulta por ID para demandas cadastradas pela interface e importadas da planilha. Apesar do uso, todas as decisões técnicas foram tomadas por mim.
