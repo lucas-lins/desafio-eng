@@ -1,7 +1,26 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="Gestão de demandas")
+from backend.api_database import api_engine
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+
+def create_app(target="dev"):
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.engine = api_engine(target)
+        try:
+            yield
+        finally:
+            app.state.engine.dispose()
+
+    application = FastAPI(title="Gestão de demandas", lifespan=lifespan)
+
+    @application.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    return application
+
+
+app = create_app()
