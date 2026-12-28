@@ -1,3 +1,4 @@
+import Insights from './Insights'
 import Demands from './Demands'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
@@ -79,6 +80,10 @@ export default function App() {
           <Login onLogin={(user) => { revision.current++; setError(''); setSession(user) }} />} />
         <Route path="/demandas" element={session ? (
           <Demands key={session.id} user={session} leaving={leaving} error={error}
+            onLogout={signOut} onExpired={expire} />
+        ) : <Navigate replace to={home} />} />
+        <Route path="/insights" element={session ? (
+          <Insights key={session.id} user={session} leaving={leaving} error={error}
             onLogout={signOut} onExpired={expire} />
         ) : <Navigate replace to={home} />} />
         <Route path="*" element={<Navigate replace to={home} />} />

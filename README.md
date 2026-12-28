@@ -1,176 +1,190 @@
-# Desafio Técnico — Desenvolvedor Full Stack Júnior
+# Gestão de demandas | Engeconsult
 
-## Objetivo
+A aplicação importa demandas de uma planilha Excel, permite consultar e manter os registros pelo navegador e disponibiliza quatro visões SQL para análise.
 
-Construir uma aplicação web completa que simule um fluxo real de produção: tratamento e carga idempotente de dados a partir de uma planilha Excel, modelagem relacional em PostgreSQL, camada analítica em SQL (`VIEW`s de insights prontas para BI), API REST com controle de acesso, frontend moderno em TypeScript e ambiente reproduzível com Docker.
+**React e TypeScript** compõem a interface. O **Nginx** serve a aplicação e encaminha as chamadas de `/api/` para o **FastAPI**. O **PostgreSQL 17** armazena os dados e as sessões. O importador e o Alembic rodam pelo terminal.
 
-Mais do que apenas "fazer funcionar", este desafio avalia sua capacidade de:
+[Primeira execução](#primeira-execução) · [Contas de teste](#contas-de-teste) · [Importação](#importação) · [Consultas SQL](#consultas-sql) · [Testes](#testes) · [Documentação de raciocínio](#documentação-de-raciocínio)
 
-- Tomar e justificar decisões técnicas com autonomia
-- Dar sentido a dados reais e propor insights úteis para tomada de decisão
-- Escrever código limpo, organizado e sustentável para manutenção em equipe
-- Aplicar boas práticas de segurança, controle de acesso e proteção de dados (LGPD)
-- Comunicar ideias e trade-offs com clareza
+## Primeira execução
 
----
+Use o PowerShell na raiz do repositório, com o Docker Desktop iniciado, Docker Compose e Python instalados. O ambiente local foi testado com Python 3.15. A imagem da API usa Python 3.14. O Node.js local só é necessário para executar os testes ou o build do frontend fora do Docker.
 
-## Contexto
+### 1. Preparar o ambiente Python
 
-Você recebeu uma planilha Excel contendo registros de demandas/projetos internos que hoje são controlados manualmente e apresentam inconsistências de preenchimento.
+```powershell
+python -m venv .venv
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -r requirements.txt
+```
 
-Seu objetivo é construir uma solução que permita:
+Se abrir outro terminal, defina novamente `$py` com o caminho acima. O [arquivo de dependências](requirements.txt) inclui a API, a leitura de Excel e os testes.
 
-- Tratar e importar os dados de forma confiável e idempotente para o PostgreSQL
-- Criar `VIEW`s SQL analíticas que transformem esses dados em insights claros para gestão (prontas para consumo por Power BI ou outra ferramenta de BI)
-- Gerenciar os registros via aplicação web com autenticação e controle de acesso
-- Subir todo o ambiente localmente via Docker Compose
+### 2. Criar a configuração local
 
-> **Arquivo de entrada:** utilize a planilha Excel fornecida junto ao desafio (ou, se optar pelo **Bônus de Automação**, extraia o arquivo diretamente da plataforma descrita na seção de Bônus).
+Na primeira instalação, execute o bloco abaixo. Ele lê o [.env.example](.env.example), gera seis senhas independentes para os bancos, a carga e a API e grava o `.env` sem imprimir os valores. Se o arquivo já existir, mantenha-o e siga para a etapa 3.
 
----
+```powershell
+# O modo exclusivo impede a substituição de um .env existente.
+@'
+from pathlib import Path
+from secrets import token_urlsafe
 
-## Stack Esperada
+model = Path(".env.example").read_text(encoding="utf-8")
+keys = {"POSTGRES_PASSWORD", "APP_PASSWORD", "API_PASSWORD",
+        "POSTGRES_TEST_PASSWORD", "APP_TEST_PASSWORD", "API_TEST_PASSWORD"}
+with Path(".env").open("x", encoding="utf-8") as output:
+    for line in model.splitlines():
+        if line.partition("=")[0] in keys:
+            line += token_urlsafe(32)
+        print(line, file=output)
+'@ | & $py -
+```
 
-- **Backend:** Go (ex.: Gin, Fiber, `net/http`) ou Python (FastAPI ou Django)
-- **Frontend:** Vue 3 ou React com **TypeScript**
-- **Banco de Dados:** PostgreSQL
-- **Infraestrutura:** Docker e Docker Compose
+Mantenha o `.env` fora do Git. As credenciais da plataforma de download são opcionais. As senhas de acesso à interface são escolhidas na etapa seguinte.
 
----
+### 3. Iniciar o banco e aplicar as migrations
 
-## Etapas do Desafio
+```powershell
+docker compose config --quiet
+docker compose up -d --wait db
+& $py -m alembic -x target=dev upgrade head
 
-### 1. Ingestão, Tratamento e Modelagem (PostgreSQL)
+# Separar a carga, a API e a leitura das visões analíticas.
+& $py -m backend.provision dev
+& $py -m backend.provision_api dev
+& $py -m backend.provision_bi dev
+```
 
-Crie um processo de carga — um **script CLI simples** já atende 100% (ou, se preferir, um endpoint de upload na API) — que leia a planilha Excel, saneie os dados e os armazene no PostgreSQL.
+O PostgreSQL fica em `127.0.0.1:5432`. Se a porta estiver ocupada, ajuste `POSTGRES_PORT` no `.env` antes de iniciar o serviço. Dentro do Compose, a API usa `db:5432`.
 
-#### O que fazer:
+### Contas de teste
 
-- **Tratamento:** limpar nulos, padronizar formatos/domínios, corrigir inconsistências e lidar com eventuais duplicidades.
-- **Idempotência:** executar a importação novamente com o mesmo arquivo **não** deve duplicar registros no banco.
-- **Modelagem relacional:** criar tabelas normalizadas (PK/FK, tipos adequados) e campos básicos de auditoria (ex.: `created_at`, `updated_at`, `created_by`).
-- **Migrations versionadas:** criar a estrutura do banco via ferramenta de migration (ex.: Alembic, Django Migrations, Goose, Migrate), e não apenas por SQL rodado manualmente.
+```powershell
+& $py -m backend.seed_users dev
+```
 
----
+O terminal solicita e confirma uma senha para cada conta. Escolha **duas senhas diferentes, com pelo menos 15 caracteres cada**. A entrada fica oculta. O comando preserva as contas já existentes e não redefine suas senhas.
 
-### 2. Camada Analítica — `VIEW`s SQL de Insights (Prontas para BI)
+| Usuário | Senha para entrar | Permissões |
+| --- | --- | --- |
+| `admin` | A escolhida para `admin` no comando acima | Consultar, cadastrar, editar e excluir |
+| `viewer` | A escolhida para `viewer` no comando acima | Consultar, filtrar e paginar |
 
-Em vez de exigir a construção de um dashboard em ferramenta externa, queremos avaliar sua **criatividade analítica e domínio de SQL** preparando a camada de dados que alimentaria um Power BI.
+### 4. Iniciar a aplicação
 
-#### O que fazer:
+```powershell
+docker compose up -d --build --wait
+docker compose ps
+Invoke-RestMethod http://127.0.0.1:8080/api/health
+```
 
-- Crie de **3 a 4 `VIEW`s SQL** no PostgreSQL (via migration ou script SQL versionado) que respondam perguntas reais de negócio sobre a planilha, sem expor dados internos sensíveis (como credenciais/tabelas de usuários).
-- **Você tem liberdade criativa para propor os insights.** Alguns exemplos de direção (não obrigatórios):
-  - Projetos mais demandantes ou ranking de priorização
-  - Sobrecarga / distribuição de demandas por área ou responsável
-  - Riscos de prazo (ex.: atrasos, prazos curtos, projetos sem data final)
-  - Anomalias ou inconsistências de negócio nos dados
+Abra [a tela de login](http://127.0.0.1:8080/login). O comando de saúde deve retornar `status` igual a `ok`. Para conferir também a conexão com o banco, entre com uma das contas e abra a listagem. Em uma instalação nova, ela estará vazia até a primeira importação.
 
----
+Se precisar mudar a porta da interface, ajuste `FRONTEND_PORT` no `.env` e use a nova porta nas URLs. A API atende na rede interna do Compose. O Nginx encaminha `/api/health` para `GET /health` e `/api/demandas` para `GET /demandas`.
 
-### 3. Backend (API REST + Segurança e Controle de Acesso)
+## Importação
 
-Construa uma API REST organizada e preparada para manutenção.
+Escolha uma das duas fontes. Ambas usam a aba `Projetos` e passam pelas mesmas validações.
 
-#### O que fazer:
+**Arquivo local.** Ajuste o caminho para a planilha fornecida no desafio.
 
-- **Autenticação e Autorização (RBAC):**
-  - Login com credenciais (ex.: JWT) e armazenamento seguro de senhas (hash).
-  - Pelo menos **2 perfis de acesso** validados no backend:
-    - `admin`: pode visualizar, criar, editar e deletar registros.
-    - `viewer`: pode apenas visualizar/consultar os dados.
-  - Disponibilize usuários de teste (via seed ou instruções no README) para facilitar a avaliação.
-- **CRUD completo:**
-  - Listagem com **paginação e filtros**.
-  - Criação, edição e exclusão com validação de entrada, status HTTP adequados e tratamento padronizado de erros.
-- **Boas práticas de produção:**
-  - Configurações via variáveis de ambiente (inclua `.env.example` e **nunca** commite segredos).
-  - Logs claros na API (sem vazar senhas, tokens ou dados pessoais sensíveis).
-  - Endpoint de saúde (`GET /health`).
-  - **Testes automatizados:** cubra ao menos os fluxos críticos (ex.: autenticação/permissões e regra de importação ou CRUD).
+```powershell
+$arquivo = "$HOME\Downloads\download.xlsx"
+& $py -m tratamento.importar $arquivo --target dev
+```
 
----
+**Download automático (bônus).** Preencha `ENGECONSULT_USER` e `ENGECONSULT_PASSWORD` no `.env` com o acesso fornecido pela plataforma. O importador autentica, baixa a planilha em memória e tenta encerrar a sessão ao final.
 
-### 4. Frontend (Vue ou React + TypeScript)
+```powershell
+& $py -m tratamento.importar --online --target dev
+```
 
-Crie uma interface enxuta, funcional e tipada com TypeScript consumindo a API.
+Para conferir a idempotência, execute novamente a carga do mesmo arquivo. Se nenhum registro foi excluído entre as execuções, a segunda deve informar `Inseridas: 0`. Na planilha usada durante o desenvolvimento, havia 30 itens únicos, 9 projetos e 5 áreas identificadas.
 
-#### O que fazer:
+| Situação | Comportamento |
+| --- | --- |
+| Mesmo ITEM e dados equivalentes no arquivo | A carga considera uma única ocorrência. |
+| Mesmo ITEM e dados divergentes no arquivo | A validação interrompe o lote antes da gravação. |
+| ITEM já existente no banco | A carga preserva o registro e as edições feitas pela interface. |
+| Cadastro manual | O banco gera um ID e o ITEM de origem fica vazio. |
+| Registro importado excluído pela interface | Uma carga posterior pode recriá-lo se o ITEM continuar na planilha. |
 
-- Tela de login e proteção de rotas autenticadas.
-- Listagem de registros com filtros e paginação.
-- Formulários para criar, editar e excluir registros (com feedback de loading, erros e confirmação).
-- Respeitar os perfis na interface (ex.: ocultar ou desabilitar ações de escrita para o perfil `viewer`, mantendo a garantia real no backend).
+A interface exibe e pesquisa pelo **ID interno**. Para demandas importadas, o formulário de edição também mostra o ITEM de origem. O filtro `source_item` continua disponível na API.
 
----
+## Consultas SQL
 
-### 5. Infraestrutura (Docker Compose)
+A [migration das quatro views](backend/migrations/versions/a04c8b71f293_cria_views_analiticas.py) contém as consultas completas. Para explorá-las pelo PostgreSQL do Compose, abra o cliente e execute o bloco SQL abaixo.
 
-Configure um `docker-compose.yml` na raiz do projeto (monorepo) que suba toda a solução localmente com poucos comandos:
+```powershell
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
 
-- PostgreSQL (com porta `5432` exposta)
-- Backend (executando migrations e seed inicial, ou com comando documentado)
-- Frontend
+```sql
+-- Consultar com o papel de leitura criado por provision_bi.
+SET ROLE desafio_bi;
+SELECT * FROM vw_carteira_area ORDER BY area, status;
+SELECT * FROM vw_concentracao_projeto ORDER BY posicao_ativas, projeto;
+SELECT * FROM vw_qualidade_cadastro ORDER BY status;
+SELECT * FROM vw_criticidade_demandas ORDER BY pontos DESC NULLS LAST, demanda_id;
+RESET ROLE;
+```
 
----
+Digite `\q` para sair. O papel `desafio_bi` não possui login próprio. Para conectar uma ferramenta de BI, conceda esse papel a uma conta de leitura apropriada.
 
-## Documentação de Raciocínio (Obrigatório no README)
+## Testes
 
-Queremos entender **como você pensa**, não apenas o código final. No `README.md` da sua entrega, inclua o passo a passo de como rodar o projeto (com credenciais de teste) e responda de forma direta (1 parágrafo por item):
+### Backend e tratamento
 
-1. **Saneamento, Modelagem e Idempotência:** quais inconsistências você encontrou na planilha, qual regra de tratamento adotou, por que modelou as tabelas dessa forma e como garantiu que reimportações não dupliquem dados?
-2. **Insights (`VIEW`s SQL):** quais perguntas de negócio cada uma das suas `VIEW`s responde e por que você escolheu esses indicadores?
-3. **Segurança e Visão de Produção:** como você protegeu as rotas e os dados da aplicação (LGPD), e o que mudaria na arquitetura para escalar para 1 milhão de linhas ou atender várias empresas isoladas (*multi-tenant*)?
-4. **Uso de IA no Desenvolvimento:** o uso de IA (ChatGPT, Claude, Copilot, etc.) é **permitido e incentivado**. Conte quais ferramentas utilizou e dê **1 ou 2 exemplos concretos** de algo que a IA sugeriu de forma incorreta, insegura ou mal estruturada — e como você identificou e corrigiu.
+O perfil `test` usa uma instância separada na porta local `15432`. O armazenamento é temporário. Repita a preparação após parar ou recriar `db_test`.
 
----
+```powershell
+docker compose --profile test up -d --wait db_test
+& $py -m alembic -x target=test upgrade head
+& $py -m backend.provision test
+& $py -m backend.provision_api test
+& $py -m backend.provision_bi test
+& $py -m pytest backend tratamento -q
+```
 
-## Bônus (Opcionais)
+A suíte verifica a carga repetida, o tratamento de conflitos, as migrations, as views, as sessões e as permissões de cada perfil. O [teste de reimportação](tratamento/test_ingestion.py) também verifica se a carga preserva alterações locais.
 
-Itens abaixo **não são obrigatórios**, mas são ótimos diferenciais caso você tenha tempo:
+### Frontend
 
-- **Dashboard conectado às suas `VIEW`s:** página enxuta em Power BI (`.pbix` + prints), Metabase (no Docker Compose) ou aba de Insights no próprio frontend.
-- **Automação de extração da plataforma online:** script (ex.: Playwright, Selenium ou Requests) com retries e tratamento de erros para baixar a planilha automaticamente:
-  - **URL:** https://desafioti.engeconsult.com.br/
-  - Para o download, configure `ENGECONSULT_USER` e `ENGECONSULT_PASSWORD` no `.env` local.
-- **Processamento assíncrono** na importação (ex.: Redis + Celery ou goroutines/worker).
-- **Pipeline simples de CI** (ex.: GitHub Actions rodando lint e testes).
-- **IA aplicada sobre os dados** (ex.: resumo executivo ou consulta em linguagem natural via LLM).
+Com Node.js e npm instalados, execute a partir da raiz. O ambiente local foi testado com Node.js 26 e npm 11.
 
----
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend test
+npm --prefix frontend run build
+```
 
-## Entrega
+Os [testes de interface](frontend/tests/App.test.tsx) usam Vitest e respostas simuladas da API. Para conferir a integração real, entre como `admin`, cadastre uma demanda com projeto e status, filtre pelo ID e altere o progresso. Entre como `viewer` e confirme que consegue consultar o registro sem ações de escrita. Volte ao perfil `admin` para excluir o cadastro de teste.
 
-Seu repositório (monorepo) deve conter:
+### Encerrar e retomar
 
-- Código-fonte completo (Backend, Frontend e módulo/script de ingestão)
-- Migrations do banco e SQL das `VIEW`s de insights
-- `docker-compose.yml` e `.env.example`
-- Testes automatizados
-- `README.md` com instruções de execução e respostas da seção **Documentação de Raciocínio**
+```powershell
+# Preservar o volume de desenvolvimento.
+docker compose --profile test down
+docker compose up -d --wait
+```
 
----
+O volume `pgdata` mantém o banco de desenvolvimento. A opção `down -v` remove esse volume e seus dados.
 
-## Critérios de Avaliação
+## Documentação de raciocínio
 
-- **Raciocínio e criatividade analítica:** clareza nas decisões documentadas e qualidade dos insights propostos nas `VIEW`s SQL
-- **Organização e manutenibilidade:** legibilidade, separação de responsabilidades e facilidade para rodar o projeto
-- **Modelagem e dados:** integridade relacional, saneamento e idempotência na carga
-- **Segurança e boas práticas:** controle de acesso real no backend, proteção de dados sensíveis, testes e tratamento de erros
-- **Qualidade do Frontend:** tipagem TypeScript e usabilidade do CRUD
+### 1. Saneamento, modelagem e idempotência
 
-> **Sobre a etapa seguinte:** após a entrega, realizaremos uma breve conversa técnica baseada no seu repositório para discutir as decisões tomadas, explorar trade-offs e conversar sobre possíveis evoluções do código.
+Encontrei variações como `TI`, `T.I` e `T.I.C`, percentuais com vírgula e o texto “SEM DATA FINAL CADASTRADA” em uma coluna de datas. Unifiquei as áreas, converti os percentuais em valores numéricos e representei a ausência de data com `NULL`. Separei projetos e áreas em tabelas próprias para evitar que grafias diferentes fragmentassem os indicadores. Cada demanda tem um ID interno e, quando vem da planilha, um `source_item` textual e único que preserva zeros à esquerda. Valido o lote antes de gravá-lo e consulto os itens existentes antes de criar referências. Assim, a segunda carga do mesmo arquivo insere zero demandas e preserva as edições locais. Essa regra pressupõe que a origem não reutilize o ITEM para outra demanda.
 
----
+### 2. Insights das views SQL
 
-## Observação Final
+Escolhi a `vw_carteira_area` para identificar onde se acumulam demandas por status e quantas exigem esforço elevado ou dedicação exclusiva, pois a contagem sozinha não representa a carga de trabalho. A `vw_concentracao_projeto` compara a participação de cada projeto no total com sua posição pelo número de demandas ativas, distinguindo volume histórico de trabalho em curso. A `vw_qualidade_cadastro` mostra quais registros merecem revisão por falta de data final, datas invertidas ou conclusão com progresso ausente ou inferior a 100%. Uma data ausente, por si só, não indica atraso. Para decidir o que analisar primeiro, a `vw_criticidade_demandas` soma impacto e urgência, de 1 a 4 cada, nas demandas em planejamento ou em andamento. Uma soma de 7 ou 8 indica criticidade máxima. Sem um dos critérios, a demanda fica sem classificação.
 
-Foque em estabilidade, clareza e boas práticas reais de produção.
+### 3. Segurança e visão de produção
 
-Preferimos:
+A API verifica o perfil a cada operação, exige origem válida nas escritas e mantém sessões no PostgreSQL com expiração e revogação no logout. As senhas usam Argon2 e o navegador recebe um cookie `HttpOnly` com `SameSite=Strict`. Para reduzir a exposição de dados pessoais, retirei solicitante, responsável e textos livres das views e das respostas de consulta do perfil `viewer`. Para produção, adotaria HTTPS obrigatório, gestão de segredos, limites de tentativas de login e regras de retenção de dados. Com um milhão de linhas, processaria a carga em lotes, mediria os planos com `EXPLAIN ANALYZE` e avaliaria índices compostos e paginação por cursor. Para atender várias empresas, incluiria o identificador da empresa nas chaves, vínculos e consultas, aplicaria políticas de isolamento por linha no PostgreSQL e testaria tentativas de acesso entre empresas.
 
-- Uma solução **enxuta, bem estruturada, segura e bem explicada**
+### 4. Uso de IA no desenvolvimento
 
-do que:
-
-- Uma solução **complexa, frágil ou cheia de código que você não domina**
+Usei ChatGPT e Codex para discutir a modelagem, preparar scripts e revisar testes. Uma sugestão inicial foi exibir o ITEM da planilha como identificador principal da tabela. Ao cadastrar uma demanda pela interface, percebi que a coluna mostrava um traço, pois o cadastro manual não recebe ITEM de origem. Passei a usar o ID interno na tabela e no filtro da API, mantive o ITEM para a importação e acrescentei testes para os dois tipos de registro. Isso resolveu a identificação dos cadastros manuais sem criar numerações que pudessem conflitar com uma planilha futura.

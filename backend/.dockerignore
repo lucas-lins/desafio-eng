@@ -8,6 +8,7 @@
 !demand_schemas.py
 !demands.py
 !http_config.py
+!insights.py
 !main.py
 !models.py
 !passwords.py

@@ -49,3 +49,31 @@ export async function listDemands(filters: string, page: number, size: number, s
       data.page !== page || data.page_size !== size) throw new Error()
   return data
 }
+
+export type Portfolio = {
+  areas: { area: string; total: number; esforco_elevado: number; dedicacao_exclusiva: number }[]
+  projetos: { projeto: string; total: number; ativas: number; participacao_pct: number }[]
+  qualidade: {
+    total: number; revisar: number; sem_data_final: number; concluidas_abaixo_100: number
+    concluidas_sem_progresso: number; datas_invertidas: number
+  }
+  criticidade: { criticidade: string; total: number }[]
+}
+
+export async function getInsights(signal: AbortSignal) {
+  const data = await get<Portfolio>('insights', signal)
+  const count = (n: number) => Number.isSafeInteger(n) && n >= 0
+  if (!Array.isArray(data.areas) || !Array.isArray(data.projetos) ||
+      !Array.isArray(data.criticidade) || !count(data.qualidade?.total) ||
+      !count(data.qualidade.revisar) || data.qualidade.revisar > data.qualidade.total ||
+      !data.areas.every(a => typeof a.area === 'string' && count(a.total) &&
+        count(a.esforco_elevado) && count(a.dedicacao_exclusiva)) ||
+      !data.projetos.every(p => typeof p.projeto === 'string' && count(p.total) &&
+        count(p.ativas) && p.ativas <= p.total && Number.isFinite(p.participacao_pct)) ||
+      ![data.qualidade.sem_data_final, data.qualidade.concluidas_abaixo_100,
+        data.qualidade.concluidas_sem_progresso, data.qualidade.datas_invertidas].every(count) ||
+      !data.criticidade.every(row => typeof row.criticidade === 'string' && count(row.total))) {
+    throw new Error()
+  }
+  return data
+}

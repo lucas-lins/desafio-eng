@@ -1,21 +1,12 @@
 import DeleteDemand, { type Row } from './DeleteDemand'
 import DemandForm from './DemandForm'
 import { useEffect, useState, type FormEvent } from 'react'
-import type { User } from './auth'
+import WorkspaceHeader, { type PageProps as Props } from './WorkspaceHeader'
 import {
   efforts, impacts, listDemands, references, SessionExpired, statuses, urgencies,
   type DemandPage, type Reference,
 } from './demandApi'
-import logo from './engeconsult-logo.png'
 import './demands.css'
-
-type Props = {
-  user: User
-  leaving: boolean
-  error: string
-  onLogout: () => void
-  onExpired: () => void
-}
 
 function options(values: readonly string[]) {
   return values.map(value => <option key={value}>{value}</option>)
@@ -151,15 +142,7 @@ export default function Demands({ user, leaving, error, onLogout, onExpired }: P
 
   return (
     <div className="workspace">
-      <header><div className="bar">
-        <img src={logo} alt="Engeconsult" />
-        <div className="profile"><strong>{user.username}</strong>
-          <small>{user.role === 'admin' ? 'Administrador' : 'Visualizador'}</small>
-        </div>
-        <button className="secondary" onClick={onLogout} disabled={leaving}>
-          {leaving ? 'Saindo…' : 'Sair'}
-        </button>
-      </div></header>
+      <WorkspaceHeader user={user} leaving={leaving} onLogout={onLogout} />
       <main>
         {error && <p role="alert">{error}</p>}
         <div className="list-title">
