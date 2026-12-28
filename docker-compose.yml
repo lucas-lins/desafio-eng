@@ -43,5 +43,41 @@ services:
 
     healthcheck: *pg_health
 
+  api:
+    build: ./backend
+    image: desafio-api:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # A API usa a conta restrita e a porta interna do PostgreSQL.
+      API_DB_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "${POSTGRES_DB:?POSTGRES_DB ausente}"
+      API_PASSWORD: "${API_PASSWORD:?API_PASSWORD ausente}"
+      SESSION_MINUTES: "${SESSION_MINUTES:-30}"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    image: desafio-frontend:local
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+    healthcheck:
+      # Conferir a página inicial e o encaminhamento para a API.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/index.html >/dev/null && wget -qO- http://127.0.0.1:8080/api/health >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
 volumes:
   pgdata:
