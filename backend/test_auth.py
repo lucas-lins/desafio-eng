@@ -77,7 +77,7 @@ async def test_same_failure_for_unknown_inactive_and_wrong_password(application)
         for name, value in (("missing", password), ("inactive", password), ("admin", "wrong")):
             reply = await client.post("/auth/login", json={"username": name, "password": value})
             assert reply.status_code == 401
-            assert reply.json() == {"detail": "Usuário ou senha inválidos."}
+            assert reply.json() == {"code": "unauthorized", "detail": "Usuário ou senha inválidos."}
             assert COOKIE not in client.cookies
 
 
