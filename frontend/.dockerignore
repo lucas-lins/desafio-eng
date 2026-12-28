@@ -1,0 +1,15 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!nginx.conf
+!src/
+src/*
+!src/*.ts
+!src/*.tsx
+!src/*.css
+!src/engeconsult-logo.png
+**/.env*
+**/.npmrc
